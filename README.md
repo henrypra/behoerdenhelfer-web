@@ -2,17 +2,7 @@
 
 A page for the PC of a social worker. They tick the forms somebody needs, that person scans a QR code with the Behördenhelfer app, and the forms are there, ready to fill in.
 
-**Test version.** It needs the app from test.11 on; from test.12 on the forms open with the person's details already filled in. The imprint is missing.
-
-## The page
-Everything is on one page, and the code on the right changes with every tick:
-
-- **Worum geht es?** What the person comes for. The first application and the renewal exclude each other.
-- **Anlagen:** always visible, each with a word about when it is needed. What is always needed is ticked with the application, after the rules in the official forms. Annexes can be chosen without an application too.
-- **Angaben zur Person:** name, date of birth, address, hand-in date and language. All optional.
-- **Antragsmappe:** the code, the list, "Code groß zeigen" and the sheet to print. It stays in sight while scrolling.
-
-"Code groß zeigen" turns the screen over to the person, in their language. "Zurück" and the browser's own "Back" lead to the page as it was. The history holds only the name of the view.
+**Test version.** It needs the app from test.11 on. The imprint is missing.
 
 ## Privacy
 - No account, no server, no storage, no cookies, no statistics. What is typed stays in the browser's memory.
