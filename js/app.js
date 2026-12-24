@@ -4,43 +4,58 @@ import { DOCUMENTS, FORMS } from './content.js';
 import { chosen, dateToCode, encode, isDate, MAX_COUNT, REPEATABLE, sensitiveForms, typedCode } from './folder.js';
 import { LANGUAGES, TEXTS } from './texts.js';
 
-const APPLICATIONS = { HA: 'Hauptantrag (HA)', WBA: 'Antrag WBA', ANE: 'Zum Beispiel Urlaub' };
-const KINDERGELD = { KG1: 'Hauptantrag KG 1', KIND: 'Anlage Kind, eine pro Kind' };
-const ANNEXES = [
-  ['Wohnen und Geld', ['KDU', 'EK', 'VM']],
-  ['Wer mit im Haushalt lebt', ['WEP', 'KI', 'HG', 'VE']],
-  ['Gesundheit und besonderer Bedarf', ['SV', 'MEB', 'BB']],
-  ['Unterhalt', ['UH1', 'UH2', 'UH3']],
+// What the person comes for. The first three of a folder exclude each other: an application is either the first or a renewal.
+const OCCASIONS = [
+  { id: 'HA', title: 'Grundsicherungsgeld zum ersten Mal', hint: 'Erstantrag, früher Bürgergeld' },
+  { id: 'WBA', title: 'Grundsicherungsgeld verlängern', hint: 'Weiterbewilligung' },
+  { id: 'KG1', title: 'Kindergeld', hint: 'Antrag KG 1, eine Anlage pro Kind' },
+  { id: 'annexes', title: 'Nur Anlagen nachreichen', hint: 'Zu einem laufenden Antrag', small: true },
+  { id: 'ANE', title: 'Abwesenheit melden', hint: 'Zum Beispiel Urlaub', small: true },
 ];
-const PRESETS = [
-  ['Erstantrag, zur Miete', ['HA', 'KDU', 'EK', 'VM']],
-  ['Familie mit Kindern', ['HA', 'KDU', 'EK', 'VM', 'KI', 'KG1', 'KIND']],
-  ['Weiterbewilligung', ['WBA']],
-  ['Nur Kindergeld', ['KG1', 'KIND']],
-];
-const FIELDS = [
-  { id: 'firstName', label: 'Vorname' },
-  { id: 'lastName', label: 'Nachname' },
-  { id: 'birthDate', label: 'Geburtsdatum', type: 'past' },
-  { id: 'due', label: 'Abgeben bis', type: 'future' },
-  { id: 'street', label: 'Straße' },
-  { id: 'houseNumber', label: 'Hausnummer', max: 10 },
-  { id: 'postalCode', label: 'Postleitzahl', type: 'postalCode' },
-  { id: 'city', label: 'Ort' },
-];
-const LANGUAGE_NAMES = { de: 'Deutsch', en: 'Englisch', ar: 'Arabisch', fa: 'Farsi', ru: 'Russisch' };
+const BASIC = ['HA', 'WBA', 'annexes'];
 
+// Needed according to the rules of the official forms (the app's form.json, "annexes"); housing costs because nearly everybody has them.
+const TYPICAL = { HA: ['VM', 'EK', 'KDU'], WBA: ['VM'], annexes: [] };
+const DETAILS = {
+  HA: ['Was gehört zum Erstantrag?', 'Was fast immer nötig ist, ist schon angehakt.'],
+  WBA: ['Was gehört zur Weiterbewilligung?', 'Was immer nötig ist, ist schon angehakt. Anlagen kommen dazu, wenn sich etwas geändert hat.'],
+  annexes: ['Welche Anlagen?', 'Sie kommen in der App zu dem Antrag, der dort schon offen ist.'],
+};
+const ANNEXES = [
+  ['Geld und Wohnung', { VM: 'Bei jedem Antrag', EK: 'Für jede Person ab 15 Jahren', KDU: 'Kosten für Wohnung und Heizung' }],
+  ['Wer wohnt noch dort?', {
+    KI: 'Eine Anlage pro Kind', WEP: 'Partner oder Kinder bis 24',
+    HG: 'Zum Beispiel Großeltern', VE: 'Zusammen, aber nicht verwandt',
+  }],
+  ['Trifft etwas davon zu?', {
+    SV: 'Privat, freiwillig oder nicht versichert', UH1: 'Getrennt oder geschieden', UH2: 'Schwanger und nicht verheiratet',
+    UH3: 'Ein Elternteil lebt woanders', MEB: 'Aus medizinischen Gründen', BB: 'Zum Beispiel für den Umgang mit Kindern',
+  }],
+];
+const ANNEX_CODES = ANNEXES.flatMap(([, codes]) => Object.keys(codes));
+const FIELDS = [
+  { id: 'firstName', label: 'Vorname', width: 4 },
+  { id: 'lastName', label: 'Nachname', width: 4 },
+  { id: 'birthDate', label: 'Geburtsdatum', type: 'past', width: 4 },
+  { id: 'street', label: 'Straße', width: 5 },
+  { id: 'houseNumber', label: 'Hausnummer', max: 10, width: 2 },
+  { id: 'postalCode', label: 'Postleitzahl', type: 'postalCode', width: 2 },
+  { id: 'city', label: 'Ort', width: 3 },
+];
+const DUE = { id: 'due', label: 'Abgeben bis', type: 'future' };
+const DUE_CHOICES = [['in 1 Woche', 7], ['in 2 Wochen', 14], ['in 4 Wochen', 28]];
 // Shared PCs: after nine minutes without a touch the page asks, a minute later it deletes.
 const IDLE_MS = 9 * 60_000;
 const ANSWER_MS = 60_000;
 
 const $ = (id) => document.getElementById(id);
-const empty = () => ({ counts: {}, values: {}, language: 'de', view: 'choose' });
+/** [basic]: which of BASIC is chosen. [byHand]: the annexes the advisor has decided about, which no default changes any more. */
+const empty = () => ({ counts: {}, basic: null, byHand: new Set(), values: {}, language: 'de', view: 'forms' });
 let state = empty();
 let idleTimer;
 let lastTouch = Date.now();
 
-const isEmptyState = () => chosen(state.counts).length === 0 && Object.values(state.values).every((v) => !v);
+const isEmptyState = () => chosen(state.counts).length === 0 && !state.basic && Object.values(state.values).every((v) => !v);
 const folder = () => ({ counts: state.counts, person: state.values, due: state.values.due });
 const formName = (code) => (code === 'KIND' ? 'Kind' : code);
 const times = (count) => (count > 1 ? `× ${count}` : '');
@@ -79,44 +94,62 @@ function qrCode(text) {
   return svg;
 }
 
-// ---- Choosing ----
+// ---- Steps 1 and 2 ----
 
+const tiles = new Map();
 const rows = new Map();
+let childCount;
 
-function formRow(template, code, fill) {
-  const row = $(template).content.firstElementChild.cloneNode(true);
-  fill(row);
-  row.querySelector('input').addEventListener('change', (event) => setCount(code, event.target.checked ? 1 : 0));
-  if (REPEATABLE.includes(code)) {
-    const stepper = $('tpl-stepper').content.firstElementChild.cloneNode(true);
-    const title = FORMS[code].title.de;
-    stepper.querySelector('.less').setAttribute('aria-label', `${title}: eine weniger`);
-    stepper.querySelector('.more').setAttribute('aria-label', `${title}: eine mehr`);
-    stepper.querySelector('.less').addEventListener('click', () => setCount(code, state.counts[code] - 1));
-    stepper.querySelector('.more').addEventListener('click', () => setCount(code, state.counts[code] + 1));
-    row.append(stepper);
+function describe(row, { code, title, hint }) {
+  if (code) row.querySelector('.code').textContent = formName(code);
+  row.querySelector('strong').textContent = title;
+  row.querySelector('small').textContent = hint;
+}
+
+function stepper(code, title, least) {
+  const node = $('tpl-stepper').content.firstElementChild.cloneNode(true);
+  const [less, more] = [node.querySelector('.less'), node.querySelector('.more')];
+  less.setAttribute('aria-label', `${title}: eine weniger`);
+  more.setAttribute('aria-label', `${title}: eine mehr`);
+  less.addEventListener('click', () => decide(code, (state.counts[code] ?? 0) - 1));
+  more.addEventListener('click', () => decide(code, (state.counts[code] ?? 0) + 1));
+  node.update = () => {
+    const count = state.counts[code] ?? 0;
+    node.querySelector('output').textContent = count;
+    less.disabled = count <= least;
+    more.disabled = count >= MAX_COUNT;
+  };
+  return node;
+}
+
+function occasionTile({ id, title, hint, small }) {
+  const tile = $('tpl-tile').content.firstElementChild.cloneNode(true);
+  describe(tile, { title, hint });
+  tile.classList.toggle('small', Boolean(small));
+  tile.querySelector('input').addEventListener('change', (event) => choose(id, event.target.checked));
+  tiles.set(id, tile);
+  return tile;
+}
+
+function annexRow([code, hint]) {
+  const isCounted = REPEATABLE.includes(code);
+  const row = $(isCounted ? 'tpl-counted' : 'tpl-annex').content.firstElementChild.cloneNode(true);
+  const title = FORMS[code].title.de;
+  describe(row, { code, title, hint });
+  if (isCounted) {
+    const count = stepper(code, title, 0);
+    row.append(count);
+    row.update = count.update;
+  } else {
+    row.querySelector('input').addEventListener('change', (event) => decide(code, event.target.checked ? 1 : 0));
   }
   rows.set(code, row);
   return row;
 }
 
-function tile([code, hint]) {
-  return formRow('tpl-tile', code, (row) => {
-    row.querySelector('strong').textContent = FORMS[code].title.de;
-    row.querySelector('small').textContent = hint;
-  });
-}
-
-function annex(code) {
-  return formRow('tpl-annex', code, (row) => {
-    row.querySelector('.code').textContent = code;
-    row.querySelector('.title').textContent = FORMS[code].title.de;
-  });
-}
-
 const inputs = new Map();
 
-function field({ id, label, type, max = 60 }) {
+function field({ id, label, type, max = 60, width = 12 }) {
   const input = element('input');
   input.type = 'text';
   input.autocomplete = 'off';
@@ -140,7 +173,8 @@ function field({ id, label, type, max = 60 }) {
   });
   input.addEventListener('blur', () => showError(id, errorOf(type, input.value)));
   inputs.set(id, { input, error });
-  return element('label', { className: 'field', text: label }, input, error);
+  const node = element('label', { className: `field w${width}`, text: label }, input, error);
+  return node;
 }
 
 /** The dots come by themselves while typing: 01011990 becomes 01.01.1990. Deleting stays possible. */
@@ -173,34 +207,73 @@ function showError(id, message) {
 function setCount(code, count) {
   if (count > 0) state.counts[code] = Math.min(count, MAX_COUNT);
   else delete state.counts[code];
+}
+
+/** The advisor's own word about an annex. It outlasts every default. */
+function decide(code, count) {
+  state.byHand.add(code);
+  setCount(code, count);
+  // The same children, so nobody counts them twice. The advisor can still set another number.
+  if (code === 'KI' && state.counts.KG1 && !state.byHand.has('KIND')) setCount('KIND', Math.max(1, count));
   render();
 }
 
-function buildChoose() {
-  for (const [label, codes] of PRESETS) {
-    const button = element('button', { text: label });
-    button.type = 'button';
-    button.addEventListener('click', () => {
-      state.counts = Object.fromEntries(codes.map((code) => [code, 1]));
-      render();
-    });
-    $('presets').append(button);
+function choose(id, isOn) {
+  if (BASIC.includes(id)) {
+    state.basic = isOn ? id : null;
+    setCount('HA', id === 'HA' && isOn ? 1 : 0);
+    setCount('WBA', id === 'WBA' && isOn ? 1 : 0);
+    if (!isOn) state.byHand = new Set([...state.byHand].filter((code) => !ANNEX_CODES.includes(code)));
+    for (const code of ANNEX_CODES) {
+      if (!isOn || !state.byHand.has(code)) setCount(code, isOn && TYPICAL[id].includes(code) ? 1 : 0);
+    }
+  } else {
+    setCount(id, isOn ? 1 : 0);
+    if (id === 'KG1') {
+      setCount('KIND', isOn ? Math.max(1, state.counts.KI ?? 0) : 0);
+      state.byHand.delete('KIND');
+    }
   }
-  $('applications').append(...Object.entries(APPLICATIONS).map(tile));
-  $('kindergeld').append(...Object.entries(KINDERGELD).map(tile));
-  $('annexes').append(...ANNEXES.map(([label, codes]) => element('div', {}, element('h3', { text: label }), ...codes.map(annex))));
+  render();
+}
+
+function choice(text, onClick, { lang } = {}) {
+  const button = element('button', { text, lang });
+  button.type = 'button';
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+function dateIn(days) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return [date.getDate(), date.getMonth() + 1].map((n) => String(n).padStart(2, '0')).concat(date.getFullYear()).join('.');
+}
+
+function buildWork() {
+  $('occasions').append(...OCCASIONS.map(occasionTile));
+  $('annexes').append(...ANNEXES.map(([label, codes]) => element('div', {}, element('h3', { text: label }), ...Object.entries(codes).map(annexRow))));
+  childCount = stepper('KIND', 'Kinder', 1);
+  $('children').append(childCount);
   $('fields').append(...FIELDS.map(field));
+  $('due').append(field(DUE));
+  $('due-choices').append(...DUE_CHOICES.map(([label, days]) => choice(label, () => {
+    state.values.due = dateIn(days);
+    inputs.get('due').input.value = state.values.due;
+    showError('due', null);
+    render();
+  })));
   for (const language of LANGUAGES) {
-    const option = element('option', { text: LANGUAGE_NAMES[language] });
-    option.value = language;
-    $('language').append(option);
-    const button = element('button', { text: TEXTS[language].name, lang: language });
-    button.type = 'button';
-    button.dataset.language = language;
-    button.addEventListener('click', () => setLanguage(language));
-    $('languages').append(button);
+    for (const place of ['language', 'languages']) {
+      const button = choice(TEXTS[language].name, () => setLanguage(language), { lang: language });
+      button.dataset.language = language;
+      $(place).append(button);
+    }
   }
-  $('language').addEventListener('change', (event) => setLanguage(event.target.value));
+  for (const id of inputs.keys()) {
+    inputs.get(id).input.addEventListener('keydown', (event) => event.key === 'Enter' && forward());
+  }
+  for (const button of $('steps').querySelectorAll('button')) button.addEventListener('click', () => go(button.dataset.view));
 }
 
 function setLanguage(language) {
@@ -210,48 +283,74 @@ function setLanguage(language) {
 
 // ---- Drawing the state ----
 
-function render() {
-  const forms = chosen(state.counts);
-  const secret = sensitiveForms(state.counts);
-  const name = secret.length ? '' : [state.values.firstName, state.values.lastName].map((v) => v?.trim()).filter(Boolean).join(' ');
-  const code = encode(folder());
-  const due = isDate(state.values.due) ? state.values.due : '';
+const VIEWS = ['forms', 'person', 'code'];
+let shownForms = [];
 
-  for (const [formCode, row] of rows) {
-    const count = state.counts[formCode] ?? 0;
-    row.classList.toggle('on', count > 0);
-    row.querySelector('input').checked = count > 0;
-    const stepper = row.querySelector('.stepper');
-    if (stepper) {
-      stepper.hidden = count === 0;
-      stepper.querySelector('output').textContent = count;
-      stepper.querySelector('.more').disabled = count >= MAX_COUNT;
-    }
+function render() {
+  const { counts, values, view } = state;
+  const forms = chosen(counts);
+  const secret = sensitiveForms(counts);
+  const name = secret.length ? '' : [values.firstName, values.lastName].map((v) => v?.trim()).filter(Boolean).join(' ');
+  const code = encode(folder());
+  const due = isDate(values.due) ? values.due : '';
+
+  for (const [id, tile] of tiles) {
+    const isOn = id === 'annexes' ? state.basic === id : counts[id] > 0;
+    tile.classList.toggle('on', isOn);
+    tile.querySelector('input').checked = isOn;
   }
+  for (const [formCode, row] of rows) {
+    const isOn = counts[formCode] > 0;
+    row.classList.toggle('on', isOn);
+    const box = row.querySelector('input');
+    if (box) box.checked = isOn;
+    row.update?.();
+  }
+  $('children').hidden = !counts.KG1;
+  childCount.update();
+  $('details').hidden = !state.basic;
+  if (state.basic) [$('details-title').textContent, $('details-hint').textContent] = DETAILS[state.basic];
+
+  setText('private', secret.length ? privateText(secret) : '');
+  $('fields').hidden = secret.length > 0;
+  mark($('language'));
+  mark($('languages'));
 
   setText('slip-name', name && `für ${name}`);
   setText('slip-due', due && `Abgeben bis ${due}`);
-  setText('slip-private', secret.length ? privateText(secret) : '');
   $('slip-empty').hidden = forms.length > 0;
-  $('slip-forms').replaceChildren(...forms.map(([formCode, count]) => element('li', {},
-    element('b', { text: formName(formCode) }), element('span', { text: FORMS[formCode].title.de }), element('strong', { text: times(count) }))));
-  $('slip-qr').replaceChildren(...(code ? [qrCode(code)] : []));
-  $('slip-typed').hidden = !code;
-  $('slip-typed').querySelector('strong').textContent = typedCode(state.counts);
-  $('show').disabled = !code;
-  $('print').disabled = !code;
-  $('language').value = state.language;
+  $('slip-forms').replaceChildren(...forms.map(([formCode, count]) => {
+    const line = element('li', {}, element('b', { text: formName(formCode) }), element('span', { text: FORMS[formCode].title.de }), element('strong', { text: times(count) }));
+    if (!shownForms.includes(formCode)) line.className = 'new';
+    return line;
+  }));
+  shownForms = forms.map(([formCode]) => formCode);
+  const total = forms.reduce((sum, [, count]) => sum + count, 0);
+  $('count').textContent = total === 0 ? '' : total === 1 ? '1 Formular' : `${total} Formulare`;
+  $('next').textContent = view === 'person' ? 'Code zeigen' : 'Weiter';
+  $('next').disabled = !code;
+  $('wipe').disabled = isEmptyState();
 
   if (code) {
     renderPerson(forms, code, name, due);
     renderSheet(forms, code, name, due);
   } else {
-    $('sheet').replaceChildren();
-    $('person-qr').replaceChildren();
-    $('person-forms').replaceChildren();
+    for (const id of ['sheet', 'person-qr', 'person-forms', 'person-typed']) $(id).replaceChildren();
   }
-  for (const view of ['choose', 'code', 'gone']) $(`view-${view}`).hidden = state.view !== view;
+  for (const button of $('steps').querySelectorAll('button')) {
+    const step = button.dataset.view;
+    button.disabled = !code && step !== 'forms';
+    button.classList.toggle('done', VIEWS.indexOf(step) < VIEWS.indexOf(view));
+    if (step === view) button.setAttribute('aria-current', 'step');
+    else button.removeAttribute('aria-current');
+  }
+  $('work').hidden = view !== 'forms' && view !== 'person';
+  for (const id of [...VIEWS, 'gone']) $(`view-${id}`).hidden = view !== id;
   restartIdle();
+}
+
+function mark(group) {
+  for (const button of group.children) button.setAttribute('aria-pressed', String(button.dataset.language === state.language));
 }
 
 function setText(id, text) {
@@ -285,7 +384,7 @@ function renderPerson(forms, code, name, due) {
   ];
   $('person-contains').textContent = `${text.contains}: ${parts.filter(Boolean).join(' · ')}`;
   $('person-qr').replaceChildren(qrCode(code));
-  for (const button of $('languages').children) button.setAttribute('aria-pressed', String(button.dataset.language === language));
+  $('person-typed').replaceChildren(`${text.typed} `, element('strong', { text: typedCode(state.counts), dir: 'ltr' }));
 }
 
 /** The printed sheet: German for the office and the advisor, next to it the person's language. */
@@ -327,6 +426,37 @@ function show(view) {
   $(`view-${view}`).querySelector('h1').focus();
 }
 
+/** To another step. The browser's own "Back" goes back one step too; the history holds nothing but the name of the step. */
+function go(view) {
+  if (view === state.view || (view !== 'forms' && !encode(folder()))) return;
+  if (view === 'code' && !checkFields()) return;
+  history.pushState({ view }, '');
+  show(view);
+}
+
+/** An unfinished date would be missing in the code without a word, so it has to be finished or cleared first. */
+function checkFields() {
+  const wrong = [...FIELDS, DUE].filter(({ id, type }) => {
+    const isHidden = id !== 'due' && $('fields').hidden;
+    const message = isHidden ? null : errorOf(type, state.values[id]);
+    showError(id, message);
+    return message;
+  });
+  if (wrong.length === 0) return true;
+  if (state.view !== 'person') go('person');
+  inputs.get(wrong[0].id).input.focus();
+  return false;
+}
+
+function forward() {
+  go(VIEWS[VIEWS.indexOf(state.view) + 1]);
+}
+
+window.addEventListener('popstate', (event) => {
+  const view = event.state?.view ?? 'forms';
+  show(VIEWS.includes(view) && (view === 'forms' || encode(folder())) ? view : 'forms');
+});
+
 /** Drops everything about the person: the state, the fields, both codes and the sheet. */
 function wipe() {
   state = empty();
@@ -337,9 +467,9 @@ function wipe() {
 }
 
 const actions = {
-  show: () => show('code'),
-  back: () => show('choose'),
-  next: () => show('choose'),
+  forward,
+  back: () => go(VIEWS[VIEWS.indexOf(state.view) - 1]),
+  next: () => show('forms'),
   wipe,
   print: () => window.print(),
   stay: () => $('idle').close(),
@@ -365,7 +495,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pageshow', (event) => event.persisted && wipe());
 
 if (window.top === window.self) {
-  buildChoose();
+  buildWork();
   render();
 } else {
   // Never inside another site's frame.

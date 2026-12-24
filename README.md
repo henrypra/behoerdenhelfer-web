@@ -2,7 +2,14 @@
 
 A page for the PC of a social worker. They tick the forms somebody needs, that person scans a QR code with the Behördenhelfer app, and the forms are there, ready to fill in.
 
-**Test version.** It needs the app from test.11 on. The imprint is missing.
+**Test version.** It needs the app from test.11 on; from test.12 on the forms open with the person's details already filled in. The imprint is missing.
+
+## The three steps
+1. **Anträge:** what the person comes for. Annexes that are always needed are ticked already, after the rules in the official forms; every other one says when it is needed.
+2. **Person:** name, date of birth, address, hand-in date and language. All optional.
+3. **Code:** the QR code in large, in the person's language, and the sheet to print.
+
+The browser's "Back" goes back one step. Its history holds only the name of the step.
 
 ## Privacy
 - No account, no server, no storage, no cookies, no statistics. What is typed stays in the browser's memory.
