@@ -1,0 +1,10 @@
+{
+  "name": "behoerdenhelfer-web",
+  "description": "Antragsmappe: choose forms on a PC, hand them to a phone as a QR code",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8080"
+  }
+}

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Antragsmappe – Behördenhelfer für Beratungsstellen</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<noscript><p class="notice">Diese Seite braucht JavaScript. Es läuft nur in Ihrem Browser und sendet nichts.</p></noscript>
+
+<!-- 1 Choosing. For the advisor, so in German only. -->
+<div id="view-choose" class="view">
+  <p class="notice">Testversion für die Test-App ab test.11. Bitte keine echten Daten eintragen.</p>
+  <header class="top">
+    <div class="brand"><strong>Behördenhelfer</strong> <span>für Beratungsstellen</span></div>
+    <span class="promise">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      Diese Seite speichert und sendet nichts
+    </span>
+    <button type="button" class="outlined" data-action="wipe">Alles löschen</button>
+  </header>
+
+  <div class="columns">
+    <main>
+      <h1 tabindex="-1">Was braucht die Person?</h1>
+      <div class="presets"><span id="presets-label">Häufige Mappen:</span><div id="presets" role="group" aria-labelledby="presets-label"></div></div>
+
+      <section class="card">
+        <h2>Grundsicherungsgeld <small>früher Bürgergeld</small></h2>
+        <div id="applications" class="tiles"></div>
+        <div id="annexes" class="annexes"></div>
+      </section>
+
+      <section class="card">
+        <h2>Kindergeld</h2>
+        <div id="kindergeld" class="tiles wide"></div>
+      </section>
+
+      <section class="card">
+        <h2>Was Sie schon eintragen können</h2>
+        <p class="quiet">Alles freiwillig. IBAN, Steuer-ID und Angaben zur Gesundheit trägt die Person selbst in der App ein.</p>
+        <div id="fields" class="fields"></div>
+      </section>
+    </main>
+
+    <aside aria-label="Antragsmappe">
+      <div class="slip">
+        <div class="slip-list">
+          <h2>Antragsmappe</h2>
+          <p id="slip-name" class="slip-name" hidden></p>
+          <p id="slip-empty" class="quiet">Haken Sie an, was gebraucht wird.</p>
+          <ul id="slip-forms"></ul>
+          <p id="slip-private" class="private" role="status" hidden></p>
+          <p id="slip-due" class="due" hidden></p>
+        </div>
+        <div class="slip-tear" aria-hidden="true"></div>
+        <div class="slip-code">
+          <div id="slip-qr" class="qr"></div>
+          <p id="slip-typed" hidden>Ohne Kamera: <strong></strong></p>
+        </div>
+      </div>
+      <label class="language">Sprache der Person <select id="language"></select></label>
+      <button type="button" id="show" class="filled large" data-action="show">Code groß zeigen</button>
+      <button type="button" id="print" class="outlined large" data-action="print">Laufzettel drucken</button>
+    </aside>
+  </div>
+
+  <footer class="bottom">
+    <span>Keine Website einer Behörde. Was nötig ist, entscheidet das Amt.</span>
+    <nav aria-label="Rechtliches"><a href="impressum.html">Impressum</a> <a href="datenschutz.html">Datenschutz</a></nav>
+  </footer>
+</div>
+
+<!-- 2 The code in large, on the screen turned to the person. -->
+<div id="view-code" class="view code-view" hidden>
+  <div id="languages" class="languages" role="group" aria-label="Sprache"></div>
+  <div id="person" class="person">
+    <div class="person-text">
+      <h1 id="person-title" tabindex="-1"></h1>
+      <ol id="person-steps"></ol>
+      <ul id="person-forms"></ul>
+      <p id="person-contains"></p>
+    </div>
+    <div id="person-qr" class="qr"></div>
+  </div>
+  <div class="code-actions">
+    <button type="button" class="outlined" data-action="back">Zurück</button>
+    <button type="button" class="outlined" data-action="print">Laufzettel drucken</button>
+    <span>Mappe auf dem Handy angekommen?</span>
+    <button type="button" class="filled" data-action="wipe">Fertig, alles löschen</button>
+  </div>
+</div>
+
+<!-- 3 Everything is gone. -->
+<div id="view-gone" class="view gone-view" hidden>
+  <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="44" fill="#146C2E"/><path d="M26 45l12 12 24-25" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h1 tabindex="-1">Alles gelöscht</h1>
+  <p>Auf dieser Seite steht nichts mehr über die Person.</p>
+  <button type="button" class="filled large" data-action="next">Nächste Person</button>
+</div>
+
+<dialog id="idle" aria-labelledby="idle-title">
+  <h2 id="idle-title">Sind Sie noch da?</h2>
+  <p>In einer Minute wird alles gelöscht.</p>
+  <button type="button" class="filled" data-action="stay">Weiterarbeiten</button>
+</dialog>
+
+<!-- The sheet to take home. Only the printer shows it. -->
+<div id="sheet" class="sheet"></div>
+
+<template id="tpl-tile">
+  <div class="tile"><label><input type="checkbox"><span><strong></strong><small></small></span></label></div>
+</template>
+<template id="tpl-annex">
+  <div class="annex"><label><input type="checkbox"><b class="code"></b><span class="title"></span></label></div>
+</template>
+<template id="tpl-stepper">
+  <span class="stepper"><button type="button" class="less">−</button><output></output><button type="button" class="more">+</button></span>
+</template>
+</body>
+</html>
