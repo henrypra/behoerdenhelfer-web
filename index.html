@@ -14,67 +14,60 @@
 <body>
 <noscript><p class="notice">Diese Seite braucht JavaScript. Es läuft nur in Ihrem Browser und sendet nichts.</p></noscript>
 
-<!-- Steps 1 and 2. For the advisor, so in German only. -->
-<div id="work" class="work">
+<!-- Choosing, on one page. For the advisor, so in German only. -->
+<div id="view-work" class="work">
   <p class="notice">Testversion. Bitte keine echten Daten eintragen.</p>
   <header class="top">
     <div class="brand"><strong>Behördenhelfer</strong> <span>für Beratungsstellen</span></div>
-    <nav aria-label="Schritte">
-      <ol id="steps" class="steps">
-        <li><button type="button" data-view="forms"><b>1</b> Anträge</button></li>
-        <li><button type="button" data-view="person"><b>2</b> Person</button></li>
-        <li><button type="button" data-view="code"><b>3</b> Code</button></li>
-      </ol>
-    </nav>
+    <span class="promise">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      Diese Seite speichert und sendet nichts
+    </span>
     <button type="button" id="wipe" class="outlined" data-action="wipe">Alles löschen</button>
   </header>
 
   <div class="columns">
-    <main id="view-forms">
+    <main>
       <h1 tabindex="-1">Worum geht es?</h1>
       <div id="occasions" class="tiles" role="group" aria-label="Worum geht es?"></div>
-      <section id="children" class="detail children" hidden>
-        <h2>Kindergeld für wie viele Kinder?</h2>
-      </section>
-      <section id="details" class="detail" hidden>
-        <h2 id="details-title"></h2>
-        <p id="details-hint" class="quiet"></p>
+
+      <section class="card">
+        <h2>Anlagen zum Grundsicherungsgeld</h2>
+        <p id="annexes-hint" class="quiet"></p>
         <div id="annexes" class="annexes"></div>
       </section>
-    </main>
 
-    <main id="view-person" hidden>
-      <button type="button" class="back" data-action="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Zurück</button>
-      <h1 tabindex="-1">Angaben zur Person</h1>
-      <p class="quiet lead">Alles freiwillig. Was Sie hier eintragen, steht in der App schon im Formular.</p>
-      <p id="private" class="private" hidden></p>
-      <div id="fields" class="fields"></div>
-      <div class="field-row">
-        <div id="due"></div>
-        <div id="due-choices" class="choices" role="group" aria-label="Abgeben bis"></div>
-      </div>
-      <fieldset class="language">
-        <legend>Sprache der Person</legend>
-        <div id="language" class="choices"></div>
-      </fieldset>
-      <p class="promise">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-        Diese Seite speichert und sendet nichts. IBAN, Steuer-ID und Angaben zur Gesundheit trägt die Person selbst in der App ein.
-      </p>
+      <section class="card about-person">
+        <h2>Angaben zur Person</h2>
+        <p class="quiet">Alles freiwillig. Was Sie hier eintragen, steht in der App schon im Formular. IBAN, Steuer-ID und Angaben zur Gesundheit trägt die Person selbst ein.</p>
+        <p id="private" class="private" role="status" hidden></p>
+        <div id="fields" class="fields"></div>
+        <div class="field-row">
+          <div id="due"></div>
+          <div id="due-choices" class="choices" role="group" aria-label="Abgeben bis"></div>
+        </div>
+        <fieldset class="language">
+          <legend>Sprache der Person</legend>
+          <div id="language" class="choices"></div>
+        </fieldset>
+      </section>
     </main>
 
     <aside aria-label="Antragsmappe">
       <div class="folder">
-        <h2>Antragsmappe</h2>
+        <div class="folder-tab"><h2>Antragsmappe</h2><span id="slip-count" aria-hidden="true"></span></div>
         <div class="folder-body">
-          <p id="slip-name" class="slip-name" hidden></p>
-          <p id="slip-empty" class="quiet">Noch leer. Wählen Sie links, worum es geht.</p>
+          <div id="slip-qr" class="qr"></div>
+          <div class="about">
+            <p id="slip-name" class="slip-name" hidden></p>
+            <p id="slip-due" class="due" hidden></p>
+          </div>
+          <button type="button" id="show" class="filled large" data-action="show">Code groß zeigen</button>
+          <button type="button" id="print" class="outlined large" data-action="print">Laufzettel drucken</button>
           <ul id="slip-forms"></ul>
-          <p id="slip-due" class="due" hidden></p>
         </div>
       </div>
       <p id="count" class="count" role="status"></p>
-      <button type="button" id="next" class="filled large" data-action="forward"></button>
     </aside>
   </div>
 
@@ -84,7 +77,7 @@
   </footer>
 </div>
 
-<!-- Step 3: the code in large, on the screen turned to the person. -->
+<!-- The code in large, on the screen turned to the person. -->
 <div id="view-code" class="code-view" hidden>
   <div class="code-top">
     <button type="button" class="outlined back" data-action="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Zurück</button>
@@ -109,7 +102,7 @@
   </div>
 </div>
 
-<!-- 3 Everything is gone. -->
+<!-- Everything is gone. -->
 <div id="view-gone" class="gone-view" hidden>
   <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="44" fill="#146C2E"/><path d="M26 45l12 12 24-25" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
   <h1 tabindex="-1">Alles gelöscht</h1>

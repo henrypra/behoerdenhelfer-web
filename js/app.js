@@ -4,22 +4,21 @@ import { DOCUMENTS, FORMS } from './content.js';
 import { chosen, dateToCode, encode, isDate, MAX_COUNT, REPEATABLE, sensitiveForms, typedCode } from './folder.js';
 import { LANGUAGES, TEXTS } from './texts.js';
 
-// What the person comes for. The first three of a folder exclude each other: an application is either the first or a renewal.
+// What the person comes for. A folder holds either the first application or a renewal.
 const OCCASIONS = [
   { id: 'HA', title: 'Grundsicherungsgeld zum ersten Mal', hint: 'Erstantrag, früher Bürgergeld' },
   { id: 'WBA', title: 'Grundsicherungsgeld verlängern', hint: 'Weiterbewilligung' },
   { id: 'KG1', title: 'Kindergeld', hint: 'Antrag KG 1, eine Anlage pro Kind' },
-  { id: 'annexes', title: 'Nur Anlagen nachreichen', hint: 'Zu einem laufenden Antrag', small: true },
-  { id: 'ANE', title: 'Abwesenheit melden', hint: 'Zum Beispiel Urlaub', small: true },
+  { id: 'ANE', title: 'Abwesenheit melden', hint: 'Zum Beispiel Urlaub' },
 ];
-const BASIC = ['HA', 'WBA', 'annexes'];
+const APPLICATIONS = ['HA', 'WBA'];
 
 // Needed according to the rules of the official forms (the app's form.json, "annexes"); housing costs because nearly everybody has them.
-const TYPICAL = { HA: ['VM', 'EK', 'KDU'], WBA: ['VM'], annexes: [] };
-const DETAILS = {
-  HA: ['Was gehört zum Erstantrag?', 'Was fast immer nötig ist, ist schon angehakt.'],
-  WBA: ['Was gehört zur Weiterbewilligung?', 'Was immer nötig ist, ist schon angehakt. Anlagen kommen dazu, wenn sich etwas geändert hat.'],
-  annexes: ['Welche Anlagen?', 'Sie kommen in der App zu dem Antrag, der dort schon offen ist.'],
+const TYPICAL = { HA: ['VM', 'EK', 'KDU'], WBA: ['VM'] };
+const HINTS = {
+  HA: 'Was beim Erstantrag fast immer nötig ist, ist schon angehakt.',
+  WBA: 'Was immer nötig ist, ist schon angehakt. Weitere kommen dazu, wenn sich etwas geändert hat.',
+  none: 'Auch einzeln möglich, wenn die Person Anlagen nachreichen muss.',
 };
 const ANNEXES = [
   ['Geld und Wohnung', { VM: 'Bei jedem Antrag', EK: 'Für jede Person ab 15 Jahren', KDU: 'Kosten für Wohnung und Heizung' }],
@@ -49,13 +48,13 @@ const IDLE_MS = 9 * 60_000;
 const ANSWER_MS = 60_000;
 
 const $ = (id) => document.getElementById(id);
-/** [basic]: which of BASIC is chosen. [byHand]: the annexes the advisor has decided about, which no default changes any more. */
-const empty = () => ({ counts: {}, basic: null, byHand: new Set(), values: {}, language: 'de', view: 'forms' });
+/** [byHand]: the annexes the advisor has decided about, which no default changes any more. */
+const empty = () => ({ counts: {}, byHand: new Set(), values: {}, language: 'de', view: 'work' });
 let state = empty();
 let idleTimer;
 let lastTouch = Date.now();
 
-const isEmptyState = () => chosen(state.counts).length === 0 && !state.basic && Object.values(state.values).every((v) => !v);
+const isEmptyState = () => chosen(state.counts).length === 0 && Object.values(state.values).every((v) => !v);
 const folder = () => ({ counts: state.counts, person: state.values, due: state.values.due });
 const formName = (code) => (code === 'KIND' ? 'Kind' : code);
 const times = (count) => (count > 1 ? `× ${count}` : '');
@@ -94,11 +93,10 @@ function qrCode(text) {
   return svg;
 }
 
-// ---- Steps 1 and 2 ----
+// ---- Choosing ----
 
 const tiles = new Map();
 const rows = new Map();
-let childCount;
 
 function describe(row, { code, title, hint }) {
   if (code) row.querySelector('.code').textContent = formName(code);
@@ -122,11 +120,19 @@ function stepper(code, title, least) {
   return node;
 }
 
-function occasionTile({ id, title, hint, small }) {
+function occasionTile({ id, title, hint }) {
   const tile = $('tpl-tile').content.firstElementChild.cloneNode(true);
   describe(tile, { title, hint });
-  tile.classList.toggle('small', Boolean(small));
   tile.querySelector('input').addEventListener('change', (event) => choose(id, event.target.checked));
+  if (id === 'KG1') {
+    const children = stepper('KIND', 'Kinder', 1);
+    tile.append(children);
+    tile.update = () => {
+      children.hidden = !state.counts.KG1;
+      tile.querySelector('small').textContent = state.counts.KG1 ? 'Für wie viele Kinder?' : hint;
+      children.update();
+    };
+  }
   tiles.set(id, tile);
   return tile;
 }
@@ -219,20 +225,17 @@ function decide(code, count) {
 }
 
 function choose(id, isOn) {
-  if (BASIC.includes(id)) {
-    state.basic = isOn ? id : null;
-    setCount('HA', id === 'HA' && isOn ? 1 : 0);
-    setCount('WBA', id === 'WBA' && isOn ? 1 : 0);
-    if (!isOn) state.byHand = new Set([...state.byHand].filter((code) => !ANNEX_CODES.includes(code)));
+  setCount(id, isOn ? 1 : 0);
+  if (APPLICATIONS.includes(id)) {
+    if (isOn) setCount(APPLICATIONS.find((other) => other !== id), 0);
+    else state.byHand = new Set([...state.byHand].filter((code) => state.counts[code]));
     for (const code of ANNEX_CODES) {
-      if (!isOn || !state.byHand.has(code)) setCount(code, isOn && TYPICAL[id].includes(code) ? 1 : 0);
+      if (!state.byHand.has(code)) setCount(code, isOn && TYPICAL[id].includes(code) ? 1 : 0);
     }
-  } else {
-    setCount(id, isOn ? 1 : 0);
-    if (id === 'KG1') {
-      setCount('KIND', isOn ? Math.max(1, state.counts.KI ?? 0) : 0);
-      state.byHand.delete('KIND');
-    }
+  }
+  if (id === 'KG1') {
+    setCount('KIND', isOn ? Math.max(1, state.counts.KI ?? 0) : 0);
+    state.byHand.delete('KIND');
   }
   render();
 }
@@ -253,8 +256,6 @@ function dateIn(days) {
 function buildWork() {
   $('occasions').append(...OCCASIONS.map(occasionTile));
   $('annexes').append(...ANNEXES.map(([label, codes]) => element('div', {}, element('h3', { text: label }), ...Object.entries(codes).map(annexRow))));
-  childCount = stepper('KIND', 'Kinder', 1);
-  $('children').append(childCount);
   $('fields').append(...FIELDS.map(field));
   $('due').append(field(DUE));
   $('due-choices').append(...DUE_CHOICES.map(([label, days]) => choice(label, () => {
@@ -271,9 +272,8 @@ function buildWork() {
     }
   }
   for (const id of inputs.keys()) {
-    inputs.get(id).input.addEventListener('keydown', (event) => event.key === 'Enter' && forward());
+    inputs.get(id).input.addEventListener('keydown', (event) => event.key === 'Enter' && showCode());
   }
-  for (const button of $('steps').querySelectorAll('button')) button.addEventListener('click', () => go(button.dataset.view));
 }
 
 function setLanguage(language) {
@@ -283,7 +283,7 @@ function setLanguage(language) {
 
 // ---- Drawing the state ----
 
-const VIEWS = ['forms', 'person', 'code'];
+const VIEWS = ['work', 'code', 'gone'];
 let shownForms = [];
 
 function render() {
@@ -295,9 +295,10 @@ function render() {
   const due = isDate(values.due) ? values.due : '';
 
   for (const [id, tile] of tiles) {
-    const isOn = id === 'annexes' ? state.basic === id : counts[id] > 0;
+    const isOn = counts[id] > 0;
     tile.classList.toggle('on', isOn);
     tile.querySelector('input').checked = isOn;
+    tile.update?.();
   }
   for (const [formCode, row] of rows) {
     const isOn = counts[formCode] > 0;
@@ -306,19 +307,15 @@ function render() {
     if (box) box.checked = isOn;
     row.update?.();
   }
-  $('children').hidden = !counts.KG1;
-  childCount.update();
-  $('details').hidden = !state.basic;
-  if (state.basic) [$('details-title').textContent, $('details-hint').textContent] = DETAILS[state.basic];
+  $('annexes-hint').textContent = HINTS[APPLICATIONS.find((id) => counts[id]) ?? 'none'];
 
   setText('private', secret.length ? privateText(secret) : '');
   $('fields').hidden = secret.length > 0;
   mark($('language'));
   mark($('languages'));
 
-  setText('slip-name', name && `für ${name}`);
+  setText('slip-name', secret.length ? `Ohne Namen, wegen Anlage ${secret.join(' und ')}` : name && `für ${name}`);
   setText('slip-due', due && `Abgeben bis ${due}`);
-  $('slip-empty').hidden = forms.length > 0;
   $('slip-forms').replaceChildren(...forms.map(([formCode, count]) => {
     const line = element('li', {}, element('b', { text: formName(formCode) }), element('span', { text: FORMS[formCode].title.de }), element('strong', { text: times(count) }));
     if (!shownForms.includes(formCode)) line.className = 'new';
@@ -326,9 +323,9 @@ function render() {
   }));
   shownForms = forms.map(([formCode]) => formCode);
   const total = forms.reduce((sum, [, count]) => sum + count, 0);
-  $('count').textContent = total === 0 ? '' : total === 1 ? '1 Formular' : `${total} Formulare`;
-  $('next').textContent = view === 'person' ? 'Code zeigen' : 'Weiter';
-  $('next').disabled = !code;
+  for (const id of ['count', 'slip-count']) $(id).textContent = total === 0 ? '' : total === 1 ? '1 Formular' : `${total} Formulare`;
+  $('slip-qr').replaceChildren(...(code ? [qrCode(code)] : []));
+  for (const id of ['show', 'print']) $(id).disabled = !code;
   $('wipe').disabled = isEmptyState();
 
   if (code) {
@@ -337,15 +334,7 @@ function render() {
   } else {
     for (const id of ['sheet', 'person-qr', 'person-forms', 'person-typed']) $(id).replaceChildren();
   }
-  for (const button of $('steps').querySelectorAll('button')) {
-    const step = button.dataset.view;
-    button.disabled = !code && step !== 'forms';
-    button.classList.toggle('done', VIEWS.indexOf(step) < VIEWS.indexOf(view));
-    if (step === view) button.setAttribute('aria-current', 'step');
-    else button.removeAttribute('aria-current');
-  }
-  $('work').hidden = view !== 'forms' && view !== 'person';
-  for (const id of [...VIEWS, 'gone']) $(`view-${id}`).hidden = view !== id;
+  for (const id of VIEWS) $(`view-${id}`).hidden = view !== id;
   restartIdle();
 }
 
@@ -417,21 +406,24 @@ function renderSheet(forms, code, name, due) {
   $('sheet').replaceChildren(...sheet);
 }
 
-// ---- Moving on, and deleting ----
+// ---- The large code, and deleting ----
+
+let scrolledTo = 0;
 
 function show(view) {
+  const isBack = state.view === 'code' && view === 'work';
+  if (state.view === 'work') scrolledTo = window.scrollY;
   state.view = view;
   render();
-  window.scrollTo(0, 0);
-  $(`view-${view}`).querySelector('h1').focus();
+  window.scrollTo(0, isBack ? scrolledTo : 0);
+  (isBack ? $('show') : $(`view-${view}`).querySelector('h1')).focus({ preventScroll: true });
 }
 
-/** To another step. The browser's own "Back" goes back one step too; the history holds nothing but the name of the step. */
-function go(view) {
-  if (view === state.view || (view !== 'forms' && !encode(folder()))) return;
-  if (view === 'code' && !checkFields()) return;
-  history.pushState({ view }, '');
-  show(view);
+/** The browser's own "Back" closes the large code too; the history holds nothing but the name of the view. */
+function showCode() {
+  if (!encode(folder()) || !checkFields()) return;
+  history.pushState({ view: 'code' }, '');
+  show('code');
 }
 
 /** An unfinished date would be missing in the code without a word, so it has to be finished or cleared first. */
@@ -443,19 +435,12 @@ function checkFields() {
     return message;
   });
   if (wrong.length === 0) return true;
-  if (state.view !== 'person') go('person');
   inputs.get(wrong[0].id).input.focus();
   return false;
 }
 
-function forward() {
-  go(VIEWS[VIEWS.indexOf(state.view) + 1]);
-}
-
-window.addEventListener('popstate', (event) => {
-  const view = event.state?.view ?? 'forms';
-  show(VIEWS.includes(view) && (view === 'forms' || encode(folder())) ? view : 'forms');
-});
+window.addEventListener('popstate', (event) => show(event.state?.view === 'code' && encode(folder()) ? 'code' : 'work'));
+history.scrollRestoration = 'manual';
 
 /** Drops everything about the person: the state, the fields, both codes and the sheet. */
 function wipe() {
@@ -463,15 +448,16 @@ function wipe() {
   for (const { input } of inputs.values()) input.value = '';
   for (const id of inputs.keys()) showError(id, null);
   if ($('idle').open) $('idle').close();
+  history.replaceState(null, '');
   show('gone');
 }
 
 const actions = {
-  forward,
-  back: () => go(VIEWS[VIEWS.indexOf(state.view) - 1]),
-  next: () => show('forms'),
+  show: showCode,
+  back: () => history.back(),
+  next: () => show('work'),
   wipe,
-  print: () => window.print(),
+  print: () => (state.view === 'code' || checkFields()) && window.print(),
   stay: () => $('idle').close(),
 };
 document.addEventListener('click', (event) => actions[event.target.closest('[data-action]')?.dataset.action]?.());

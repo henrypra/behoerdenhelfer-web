@@ -4,12 +4,15 @@ A page for the PC of a social worker. They tick the forms somebody needs, that p
 
 **Test version.** It needs the app from test.11 on; from test.12 on the forms open with the person's details already filled in. The imprint is missing.
 
-## The three steps
-1. **Anträge:** what the person comes for. Annexes that are always needed are ticked already, after the rules in the official forms; every other one says when it is needed.
-2. **Person:** name, date of birth, address, hand-in date and language. All optional.
-3. **Code:** the QR code in large, in the person's language, and the sheet to print.
+## The page
+Everything is on one page, and the code on the right changes with every tick:
 
-The browser's "Back" goes back one step. Its history holds only the name of the step.
+- **Worum geht es?** What the person comes for. The first application and the renewal exclude each other.
+- **Anlagen:** always visible, each with a word about when it is needed. What is always needed is ticked with the application, after the rules in the official forms. Annexes can be chosen without an application too.
+- **Angaben zur Person:** name, date of birth, address, hand-in date and language. All optional.
+- **Antragsmappe:** the code, the list, "Code groß zeigen" and the sheet to print. It stays in sight while scrolling.
+
+"Code groß zeigen" turns the screen over to the person, in their language. "Zurück" and the browser's own "Back" lead to the page as it was. The history holds only the name of the view.
 
 ## Privacy
 - No account, no server, no storage, no cookies, no statistics. What is typed stays in the browser's memory.
