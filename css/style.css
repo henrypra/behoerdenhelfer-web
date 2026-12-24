@@ -104,7 +104,7 @@ aside { flex: 1 1 360px; max-width: 420px; min-width: 0; position: sticky; top: 
 .languages { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 24px 40px 0; }
 .languages button { min-height: 48px; padding: 0 20px; font-size: 18px; }
 .languages button[aria-pressed="true"] { background: var(--blue-ink); color: #fff; }
-.person { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 40px 72px; padding: 28px 40px; }
+.person { flex: 1; display: flex; align-items: center; justify-content: center; gap: 40px 72px; padding: 28px 40px; }
 .person-text { flex: 0 1 540px; min-width: 0; display: flex; flex-direction: column; gap: 28px; font-size: 18px; }
 .person h1 { font-size: clamp(38px, 4.5vw, 56px); line-height: 1.2; text-wrap: balance; }
 .person ol { display: flex; flex-direction: column; gap: 18px; font-size: 26px; line-height: 1.3; }
@@ -112,7 +112,8 @@ aside { flex: 1 1 360px; max-width: 420px; min-width: 0; position: sticky; top: 
 .person ol b { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--blue); color: #fff; font-size: 23px; }
 .person ul { display: flex; flex-wrap: wrap; gap: 10px; font-size: 19px; }
 .person ul li { display: flex; gap: 10px; padding: 8px 16px; border-radius: 12px; background: var(--surface); }
-.person .qr { flex: 0 1 510px; min-width: min(300px, 100%); padding: 12px; border-radius: 28px; background: #fff; }
+/* As large as the window allows, but always whole: a code that has to be scrolled can't be scanned. */
+.person .qr { flex: 0 1 clamp(260px, 100dvh - 260px, 510px); min-width: 260px; padding: 12px; border-radius: 28px; background: #fff; }
 .code-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 40px; background: var(--surface); color: var(--ink); }
 .code-actions button { min-height: 52px; font-weight: 700; }
 .code-actions .outlined + .outlined { color: var(--blue); }
@@ -162,6 +163,12 @@ dialog p { margin: 8px 0 20px; }
   .sheet footer { display: flex; gap: 20pt; padding-top: 9pt; break-inside: avoid; }
   .sheet footer div { flex: 1; }
   .sheet .stamp { min-height: 19mm; border: 0.75pt solid #747780; border-radius: 4pt; padding: 5pt 8pt; color: #444750; font-size: 10pt; }
+}
+
+@media (max-width: 860px) {
+  .person { flex-direction: column-reverse; justify-content: flex-end; }
+  .person .qr { flex: none; width: min(100%, 420px); }
+  .person-text { flex: none; width: 100%; }
 }
 
 @media (max-width: 640px) {
